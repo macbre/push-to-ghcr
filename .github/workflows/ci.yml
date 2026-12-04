@@ -107,6 +107,27 @@ jobs:
           docker image inspect docker.io/${IMAGE}:multi_tag_primary | jq '.[].Config.Labels' | tee /dev/fd/2 | grep "${GITHUB_SHA}"
           docker image inspect docker.io/${IMAGE}:multi_tag_latest | jq '.[].Config.Labels' | tee /dev/fd/2 | grep "${GITHUB_SHA}"
 
+  ghcr_without_cache:
+    runs-on: "ubuntu-latest"  # https://docs.github.com/en/actions/reference/workflow-syntax-for-github-actions#jobsjob_idruns-on
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Run an action
+        uses: ./
+        with:
+          image_name: ${{ env.IMAGE_NAME }}
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          image_tag: no_cache_tag
+          # https://github.com/macbre/push-to-ghcr/issues/43
+          use_cache: false
+
+      - name: Make sure that an image has been built and tagged properly
+        env:
+          IMAGE: ghcr.io/${{ env.IMAGE_NAME }}
+        run: |
+          docker image inspect ${IMAGE}:no_cache_tag
+
   ghcr_with_multiple_image_tags_newline:
     runs-on: "ubuntu-latest"  # https://docs.github.com/en/actions/reference/workflow-syntax-for-github-actions#jobsjob_idruns-on
 
