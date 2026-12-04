@@ -67,6 +67,7 @@ However, you can use `dockerfile` input to **specify a different path** (relativ
 * `image_tag`: Image tag or tags, e.g. `latest` or `1.0.0,latest`. Will overwrite the latest tag on a push, and have no effect on a release. Only tag names are accepted, not full image references.
 * `platforms`: image will be built (and pushed) for different operating system or CPU architecture combinations (e.g. `linux/amd64,linux/arm64,linux/arm/v7`)
 * `extra_args`: additional arguments to pass to `docker build`. Tags added with `extra_args` are local build tags; use `image_tag` to publish multiple tags.
+* `use_cache`: use the previously pushed `<repository>/<image_name>:latest` image as a build cache (`--cache-from`). It is skipped automatically when that image does not exist yet (e.g. on the first run). Defaults to `true`, set to `false` to disable caching.
 
 ### Publishing multiple tags
 

@@ -59,6 +59,11 @@ inputs:
     required: false
     default: ""
 
+  use_cache:
+    description: "Use the previously pushed <repository>/<image_name>:latest image as a build cache (--cache-from). It is skipped automatically when that image does not exist yet (e.g. on the first run). Set to 'false' to disable caching."
+    required: false
+    default: "true"
+
 runs:
   using: "composite"
   steps:
@@ -82,6 +87,7 @@ runs:
         DOCKER_IO_TOKEN: ${{ inputs.docker_io_token }}
         IMAGE_NAME: ${{ inputs.image_name }}
         IMAGE_TAG: ${{ inputs.image_tag }}
+        USE_CACHE: ${{ inputs.use_cache }}
 
       run: |
         echo "Using $(docker -v)"
@@ -158,6 +164,20 @@ runs:
           fi
         done
 
+        # Use the previously pushed "latest" image as a build cache, but only when it exists.
+        # On the very first run there is no such image and --cache-from would make the build fail.
+        # See https://github.com/macbre/push-to-ghcr/issues/43
+        CACHE_ARGS=()
+        CACHE_IMAGE="${{ inputs.repository }}/${IMAGE_NAME}:latest"
+        if [ "${USE_CACHE}" = "false" ]; then
+          echo "::notice::Build cache disabled via the 'use_cache' input."
+        elif docker manifest inspect "${CACHE_IMAGE}" > /dev/null 2>&1; then
+          echo "Using ${CACHE_IMAGE} as a build cache"
+          CACHE_ARGS=(--cache-from "${CACHE_IMAGE}")
+        else
+          echo "::notice::${CACHE_IMAGE} does not exist yet, building without a cache."
+        fi
+
         # Common build arguments and labels used by both docker build and docker buildx build
         COMMON_ARGS=(
           --file ${{ inputs.dockerfile }}
@@ -196,7 +216,7 @@ runs:
           set -x
           >&0 docker buildx build \
             --platform ${{ inputs.platforms }} \
-            --cache-from ${{ inputs.repository }}/${IMAGE_NAME}:latest \
+            "${CACHE_ARGS[@]}" \
             "${COMMON_ARGS[@]}" \
             --tag ${{ inputs.repository }}/${IMAGE_NAME}:${COMMIT_TAG} \
             "${DOCKER_IO_TAGS[@]}" \
@@ -212,7 +232,7 @@ runs:
           # https://docs.docker.com/engine/reference/commandline/build/#specifying-external-cache-sources
           set -x
           >&0 docker build \
-            --cache-from ${{ inputs.repository }}/${IMAGE_NAME}:latest \
+            "${CACHE_ARGS[@]}" \
             "${COMMON_ARGS[@]}" \
             --tag ${{ inputs.repository }}/${IMAGE_NAME}:${COMMIT_TAG} \
             --tag docker.io/${IMAGE_NAME}:${COMMIT_TAG} \
